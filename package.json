@@ -26,8 +26,9 @@
     "population:browser:export": "node scripts/export-browser-npc-data.mjs"
   },
   "dependencies": {
-    "three": "^0.186.0",
-    "leaflet": "^1.9.4"
+    "leaflet": "^1.9.4",
+    "miniplex": "2.0.0",
+    "three": "^0.186.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
