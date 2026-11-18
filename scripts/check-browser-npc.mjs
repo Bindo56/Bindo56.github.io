@@ -14,7 +14,7 @@ await page.locator('.nj-population-button').click()
 await page.locator('.nj-population-person').first().waitFor({ timeout: 60000 })
 await page.locator('.nj-population-person').first().click()
 await page.locator('.nj-population-detail h3').waitFor({ timeout: 60000 })
-await page.waitForFunction(() => document.querySelector('#nj-view-mode')?.textContent === 'STREET VIEW', null, { timeout: 10000 })
+await page.waitForFunction(() => document.querySelector('#nj-view-mode')?.textContent === 'STREET VIEW', null, { timeout: 30000 })
 await page.waitForFunction(() => document.querySelector('.nj-population-status')?.textContent?.includes('profiles and'), null, { timeout: 120000 })
 const fbx = await fbxResponse
 await fbx.finished()

@@ -26,6 +26,8 @@ Updated 2026-11-16. Scope: the **current 3D map in partial Manhattan**, not all 
 
 The city view has a **MAP PLACES** picker for these categories plus residential and office buildings. Markers show source and approximate match information. The map renders nearby markers to avoid covering the whole city with 11,315 labels. The catalog retains every matched record for search and future map views.
 
+At street zoom, the city builds block-style ground-floor entrances, display windows, awnings, and category signs at mapped building entrances. Where a building contains several mapped businesses, one category is shown as a representative facade; the place picker retains every mapped record. The loaded road tiles also add lamps, benches, hydrants, bins, mailboxes, and planters along walkable roads. Placement skips bridges, trees, building-height cells, and the immediate path to mapped entrances. These objects are visual street detail; public place names and NPC assignments still come from the place catalog and weekly simulation.
+
 `public/assets/nju-jork/npc-place-occupancy.json` publishes **aggregate fictional NPC counts per building** for the live map: 100,000 cohort members in 39,827 households, including 61,963 workers and 15,596 students. Home and office markers and cards show these simulation counts. The file contains no individual NPC records.
 
 ## NPC home, work, and visit assignments
