@@ -10,8 +10,7 @@ import { resolveCameraCollision } from './cameraCollision'
 import { TransitOverlay, type TransitNetwork, type TransitNode, type TransitZone } from './transitNetwork'
 import { TransitVehicles } from './transitVehicles'
 import { buildSkyline, flattenCutouts, type Rect, type SkylineScene, type TowerDef } from './skyline'
-import { createAdAtlas, type AdAtlas } from './skyline/adArt'
-import { buildStreetAds, disposeStreetAds } from './skyline/streetAds'
+import { buildStreetAds, disposeStreetAds, type StreetPlace } from './skyline/streetAds'
 import { buildTimesSquare, TIMES_SQUARE, type TimesSquareScene } from './skyline/timesSquare'
 import { TimeManager } from './TimeManager'
 import { NpcProof } from './npcProof'
@@ -186,7 +185,6 @@ let grandCentralDetail: THREE.Group | null = null
 let elevatedRailModel: THREE.Group | null = null
 let skyline: SkylineScene | null = null
 let timesSquare: TimesSquareScene | null = null
-let adAtlas: AdAtlas | null = null
 /** Raster footprints replaced by hand-built landmark models */
 let modelCutouts: Rect[] = []
 /** road-network building id → the model that replaces it */
@@ -198,6 +196,7 @@ let metroVisible = false
 let labelsVisible = true
 let activeRoads: Road[] = []
 let activeBuildings: Building[] = []
+let activeStreetPlaces: StreetPlace[] = []
 let lastLabelUpdate = 0
 type TileMesh = { mesh: THREE.Mesh; trees: THREE.Group; surface: THREE.Group; ads: THREE.Group; data: Uint8ClampedArray; lod: 'standard' | 'detail'; anchor: string }
 const loadedTiles = new Map<string, TileMesh>()
@@ -431,6 +430,7 @@ function clearRoads() {
   roadGroup = null
   activeRoads = []
   activeBuildings = []
+  activeStreetPlaces = []
   roadLabels.replaceChildren()
 }
 
@@ -440,6 +440,27 @@ function showRoads(zoneId: string) {
   if (!graph) return
   activeRoads = graph.roads
   activeBuildings = graph.buildings || []
+  if (zoneId === 'city' && placeCatalog && sidewalks) {
+    const priority: Record<string, number> = { cafe: 0, grocery: 1, restaurant: 2, retail: 3,
+      school: 4, clinic: 5, library: 6, community: 7, office: 8, home: 9 }
+    const mapped = new Map<string, MappedPlace>()
+    for (const place of placeCatalog.places) {
+      if (!(place.kind in priority)) continue
+      const previous = mapped.get(place.anchorId)
+      if (!previous || priority[place.kind] < priority[previous.kind]) mapped.set(place.anchorId, place)
+    }
+    const uses = new Map(placeCatalog.buildings.map((building) => [building.id, building.uses]))
+    activeStreetPlaces = activeBuildings.flatMap((building): StreetPlace[] => {
+      const entrance = sidewalks!.entrance(building.id)
+      if (!entrance) return []
+      const place = mapped.get(building.id)
+      const kind = place?.kind ?? [...(uses.get(building.id) ?? [])]
+        .sort((a, b) => (priority[a] ?? 99) - (priority[b] ?? 99))[0]
+      if (!kind) return []
+      return [{ id: place?.id ?? building.id, label: place?.label ?? building.name, kind,
+        x: entrance.x, z: entrance.z, buildingX: building.x, buildingZ: building.z }]
+    })
+  }
   if (!graph.roads.length) return
   roadGroup = new THREE.Group()
   const linePositions: number[] = []
@@ -912,7 +933,7 @@ let streetAdsFailed = false
 /** Kiosks, bus shelters, rooftop billboards and murals for one tile; an empty group if the builder fails. */
 function streetAdsFor(data: Uint8ClampedArray, lod: 'standard' | 'detail', originX: number, originZ: number,
   anchorX: number, anchorZ: number, treeData: MinecraftTree[]) {
-  if (!adAtlas || streetAdsFailed) return new THREE.Group()
+  if (streetAdsFailed) return new THREE.Group()
   try {
     return buildStreetAds(activeRoads, {
       data,
@@ -923,7 +944,7 @@ function streetAdsFor(data: Uint8ClampedArray, lod: 'standard' | 'detail', origi
       groundByte: manifest.baseY + 1,
       lod,
       crop: lod === 'detail' ? { x: anchorX, z: anchorZ, radius: 128 } : undefined,
-    }, treeData, adAtlas)
+    }, treeData, activeStreetPlaces, manifest.footpathWidthBlocks ?? 2)
   } catch (error) {
     streetAdsFailed = true
     console.error('Street ads could not be built:', error)
@@ -1297,12 +1318,6 @@ function buildLandmarkModels() {
   } catch (error) {
     timesSquare = null
     console.error('Times Square could not be built:', error)
-  }
-  try {
-    adAtlas = createAdAtlas()
-  } catch (error) {
-    adAtlas = null
-    console.error('Ad art could not be drawn:', error)
   }
   modelCutouts = [...(skyline?.cutouts ?? []), ...(timesSquare?.cutouts ?? [])]
 }
